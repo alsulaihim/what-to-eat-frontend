@@ -17,10 +17,13 @@ interface PreferenceFlowProps {
   onClose: () => void;
 }
 
-interface Preferences extends Omit<RecommendationRequest, 'latitude' | 'longitude'> {
+type BudgetLevel = 'low' | 'medium' | 'high';
+
+interface Preferences extends Omit<RecommendationRequest, 'latitude' | 'longitude' | 'budget'> {
   location: string;
   latitude?: number;
   longitude?: number;
+  budget?: BudgetLevel;
 }
 
 const cuisineOptions = [
@@ -41,7 +44,7 @@ export function PreferenceFlow({ onClose }: PreferenceFlowProps) {
     includeTrending: true,
     cuisinePreferences: [],
     dietaryRestrictions: [],
-    budget: 'medium',
+    budget: 'medium' as BudgetLevel,
     partySize: 2,
     mode: 'dine_out',
   });
@@ -116,7 +119,7 @@ export function PreferenceFlow({ onClose }: PreferenceFlowProps) {
 
           // Fallback to common coordinates for major cities if geocoding fails
           if (!geocoded) {
-            const cityCoords = {
+            const cityCoords: Record<string, { lat: number; lng: number }> = {
               'new york': { lat: 40.7128, lng: -74.0060 },
               'nyc': { lat: 40.7128, lng: -74.0060 },
               'new york, ny': { lat: 40.7128, lng: -74.0060 },
@@ -129,9 +132,10 @@ export function PreferenceFlow({ onClose }: PreferenceFlowProps) {
             };
 
             const locationKey = preferences.location.toLowerCase().trim();
-            if (cityCoords[locationKey]) {
-              lat = cityCoords[locationKey].lat;
-              lng = cityCoords[locationKey].lng;
+            const coords = cityCoords[locationKey];
+            if (coords) {
+              lat = coords.lat;
+              lng = coords.lng;
               geocoded = true;
             }
           }
@@ -139,7 +143,7 @@ export function PreferenceFlow({ onClose }: PreferenceFlowProps) {
           if (!geocoded) {
             throw new Error('Could not geocode location. Please try entering coordinates or allow GPS access.');
           }
-        } catch (e) {
+        } catch {
           throw new Error('Could not geocode location. Please try entering coordinates or allow GPS access.');
         }
       }
@@ -151,7 +155,7 @@ export function PreferenceFlow({ onClose }: PreferenceFlowProps) {
         // Map budget values to match backend enum
         budget: preferences.budget === 'low' ? '$' :
                 preferences.budget === 'medium' ? '$$' :
-                preferences.budget === 'high' ? '$$$' : '$$',
+                preferences.budget === 'high' ? '$$$' : '$$' as RecommendationRequest['budget'],
       };
 
       const result = await apiService.getRecommendations(request);
@@ -245,7 +249,7 @@ export function PreferenceFlow({ onClose }: PreferenceFlowProps) {
                 <DollarSign className="h-4 w-4" />
                 Budget
               </Label>
-              <Select value={preferences.budget} onValueChange={(value) => updatePreference('budget', value as Preferences['budget'])}>
+              <Select value={preferences.budget} onValueChange={(value) => updatePreference('budget', value as BudgetLevel)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
